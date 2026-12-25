@@ -7,12 +7,13 @@
 usage() {
     cat <<END
  Usage:
-    $(basename $0) go [temps|rog|all] [version]  # 打包离线安装包（默认 all）
+    $(basename $0) go [temps|rog|shadowsocks|all] [version]  # 打包离线安装包（默认 all）
     $(basename $0) pack <version>                # 打包并提交版本标签
 
  示例:
     $(basename $0) go
     $(basename $0) go rog 5.9.24-1
+    $(basename $0) go shadowsocks
     $(basename $0) go temps 1.1
     $(basename $0) pack 1.0
 END
@@ -25,17 +26,20 @@ md5_of() {
 build_one() {
     name="$1"
     version="$2"
-    [ -n "${version}" ] || version=$(sed -n '1p' ./${name}/${name}/version | cut -d: -f2)
-    echo "${name}:${version}" > ./${name}/${name}/version
+    if [ -f "./${name}/${name}/version" ]; then
+        [ -n "${version}" ] || version=$(sed -n '1p' ./${name}/${name}/version | cut -d: -f2)
+        echo "${name}:${version}" > ./${name}/${name}/version
+    fi
     mkdir -p ./release
     tar zcf ./release/${name}.tar.gz ${name}/
-    echo "完成: release/${name}.tar.gz  version=${version}  md5=$(md5_of ./release/${name}.tar.gz)"
+    echo "完成: release/${name}.tar.gz  version=${version:-custom}  md5=$(md5_of ./release/${name}.tar.gz)"
 }
 
 pack() {
     version="$1"
     build_one temps "${version}"
     build_one rog ""
+    build_one shadowsocks ""
     git add -A
     git commit -m "build: 提交离线安装包 (temps ${version})"
     [ -n "${version}" ] && git tag "${version}"
@@ -47,9 +51,10 @@ case "$target" in
         what="${2:-all}"
         ver="$3"
         case "$what" in
-            temps) build_one temps "$ver" ;;
-            rog)   build_one rog "$ver" ;;
-            all)   build_one temps "$ver"; build_one rog "" ;;
+            temps)       build_one temps "$ver" ;;
+            rog)         build_one rog "$ver" ;;
+            shadowsocks) build_one shadowsocks "$ver" ;;
+            all)         build_one temps "$ver"; build_one rog ""; build_one shadowsocks "" ;;
             *)     usage ;;
         esac
         ;;
