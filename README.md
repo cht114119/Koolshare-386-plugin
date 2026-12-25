@@ -1,25 +1,30 @@
-# [![温度监控](https://raw.githubusercontent.com/cht114119/Koolshare-386-plugin/main/temps/res/icon-temps.png)](https://raw.githubusercontent.com/cht114119/Koolshare-386-plugin/main/temps/res/icon-temps.png) 温度监控插件
+# [![温度监控](https://raw.githubusercontent.com/cht114119/Koolshare-386-plugin/main/temps/res/icon-temps.png)](https://raw.githubusercontent.com/cht114119/Koolshare-386-plugin/main/temps/res/icon-temps.png) Koolshare 386 插件集（温度监控 + ROG工具箱风扇优化版）
 
-# 温度监控项目说明
+# Koolshare 386 插件项目说明
 
-> 适用于 `Koolshare 华硕官改 / 梅林改版 380/384/386/388 固件` 的路由器温度监控插件，提供 CPU / 2.4G / 5G 温度的实时查看与分时段历史走势图。纯 Shell + HTML/JS 实现，无架构相关二进制，全平台通用。
+> 适用于 `Koolshare 华硕官改 / 梅林改版 380/384/386/388 固件` 的自用插件集合，目前包含：
+> - **温度监控（temps）**：CPU / 2.4G / 5G 温度实时查看与分时段历史走势图，纯 Shell + HTML/JS 实现，无架构相关二进制；
+> - **ROG工具箱（rog，风扇自动策略优化版）**：基于 koolshare/rogsoft 5.9.24，修正 RAX80 风扇自动策略跳过 CPU 温度、阈值过低导致频繁 4 档狂转的问题。
 
 ## 获取安装包
 
-| Github分支 | 支持Koolshare路由器固件版本 | CPU架构 | Github下载链接 | 国内CDN下载链接 |
-| --- | --- | --- | --- | --- |
-| main | 华硕官改、梅林改版 380/384/386/388（持续更新） | 全架构（纯脚本） | [Github安装包](https://github.com/cht114119/Koolshare-386-plugin/raw/main/release/temps.tar.gz) | [CDN安装包](https://cdn.jsdelivr.net/gh/cht114119/Koolshare-386-plugin@main/release/temps.tar.gz) |
+| 插件 | Github分支 | 支持Koolshare路由器固件版本 | CPU架构 | Github下载链接 | 国内CDN下载链接 |
+| --- | --- | --- | --- | --- | --- |
+| 温度监控 | main | 华硕官改、梅林改版 380/384/386/388（持续更新） | 全架构（纯脚本） | [temps.tar.gz](https://github.com/cht114119/Koolshare-386-plugin/raw/main/release/temps.tar.gz) | [CDN安装包](https://cdn.jsdelivr.net/gh/cht114119/Koolshare-386-plugin@main/release/temps.tar.gz) |
+| ROG工具箱（风扇优化版） | main | 华硕官改、梅林改版 380/384/386/388（RAX80 风扇控制） | 全架构（纯脚本） | [rog.tar.gz](https://github.com/cht114119/Koolshare-386-plugin/raw/main/release/rog.tar.gz) | [CDN安装包](https://cdn.jsdelivr.net/gh/cht114119/Koolshare-386-plugin@main/release/rog.tar.gz) |
 
 ## 安装方法
 
-1. 下载 `temps.tar.gz` 离线安装包；
-2. 进入路由器后台 → **软件中心** → 右上角「离线安装」→ 上传 `temps.tar.gz`；
-3. 安装完成后在软件中心点击「温度监控」图标即可打开。
+1. 下载所需插件的 `temps.tar.gz` 或 `rog.tar.gz` 离线安装包；
+2. 进入路由器后台 → **软件中心** → 右上角「离线安装」→ 上传安装包；
+3. 安装完成后在软件中心点击对应图标即可打开。
 
 源码内 `build.sh` 可重新生成安装包：
 
 ```bash
-./build.sh go 1.0
+./build.sh go            # 同时生成两个安装包
+./build.sh go temps 1.0  # 仅生成温度监控安装包
+./build.sh go rog 5.9.24-1
 ```
 
 ## 说明
@@ -30,6 +35,24 @@
 4. **不写闪存**：历史数据（每 10 秒一条，7 天滚动约 250KB）保存在 `/tmp/temps_history.csv` 内存中，避免磨损 jffs2 分区；路由器重启后历史清空并自动重新开始采样。
 5. **开机自启**：安装时复制 `/koolshare/init.d/S99temps.sh`，重启后自动拉起采样进程。
 6. **卸载清理**：软件中心卸载时会停止采样进程、删除历史数据、图标、页面与 dbus 注册信息。
+
+## ROG工具箱（风扇自动策略优化版）修改说明
+
+原版 `rog_config.sh` / `V50rog.sh` 在「自动策略」下仅执行 `LD_PRELOAD=/rom/libnvram.so fanCtl -d`，而 RAX80 原厂 `fanCtl` 存在两个问题：
+
+1. `fanCtlSkipCpu` 未设置时会跳过 CPU 温度，导致待机时风扇关闭（0 档），CPU 长期 80°C 以上；
+2. `fanCtlLevel` 默认阈值 `80,70,70,70` 使 WiFi 原始温度 >80（芯片约 60°C）就直接拉满 4 档狂转。
+
+本版本在 `rog_config.sh` 与 `V50rog.sh` 中加入 `ensure_fan_defaults()`：仅在 nvram 未设置时写入
+
+```
+fanCtlSkipCpu=0
+fanCtlLevel=72,86,90,95
+```
+
+对应关系为 `max(CPU°C, WiFi raw)` >95→4档、>90→3档、>86→2档、>72→1档、否则 0 档。已设值不会被覆盖，用户仍可自行调整；卸载时仅清理插件文件与 dbus 注册，不改动这两项 nvram。
+
+实测效果：CPU 从 83.7°C 降至 73~78°C，待机稳定在 1 档，不再动辄 4 档狂转。
 
 ## 主界面
 

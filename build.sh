@@ -1,40 +1,58 @@
 #!/bin/bash
 ########################################################################
-# 温度监控插件打包脚本
-# 参考 vxiaov/vClash 的打包方式：生成 release/temps.tar.gz 离线安装包
+# Koolshare 386 插件打包脚本
+# 参考 vxiaov/vClash 的打包方式：生成 release/temps.tar.gz 与 release/rog.tar.gz
 ########################################################################
 
 usage() {
     cat <<END
  Usage:
-    $(basename $0) go <version>     # 打包指定版本安装包，例如: $(basename $0) go 1.0
-    $(basename $0) pack <version>   # 打包并提交版本标签
+    $(basename $0) go [temps|rog|all] [version]  # 打包离线安装包（默认 all）
+    $(basename $0) pack <version>                # 打包并提交版本标签
 
- Params:
-    version : 版本号，例如 1.0
+ 示例:
+    $(basename $0) go
+    $(basename $0) go rog 5.9.24-1
+    $(basename $0) go temps 1.1
+    $(basename $0) pack 1.0
 END
 }
 
-generate_package() {
-    new_version="$1"
-    [ -n "${new_version}" ] || { usage; exit 1; }
-    echo "正在生成 release 安装包 ..."
-    echo "temps:${new_version}" > ./temps/temps/version
+md5_of() {
+    md5 -q "$1" 2>/dev/null || md5sum "$1" | awk '{print $1}'
+}
+
+build_one() {
+    name="$1"
+    version="$2"
+    [ -n "${version}" ] || version=$(sed -n '1p' ./${name}/${name}/version | cut -d: -f2)
+    echo "${name}:${version}" > ./${name}/${name}/version
     mkdir -p ./release
-    tar zcf ./release/temps.tar.gz temps/
-    md5=$(md5 -q ./release/temps.tar.gz 2>/dev/null || md5sum ./release/temps.tar.gz | awk '{print $1}')
-    echo "完成: release/temps.tar.gz  version=${new_version}  md5=${md5}"
+    tar zcf ./release/${name}.tar.gz ${name}/
+    echo "完成: release/${name}.tar.gz  version=${version}  md5=$(md5_of ./release/${name}.tar.gz)"
 }
 
 pack() {
-    generate_package "$1" || exit 1
+    version="$1"
+    build_one temps "${version}"
+    build_one rog ""
     git add -A
-    git commit -m "build: 提交温度监控 $1 离线安装包"
-    git tag "$1"
+    git commit -m "build: 提交离线安装包 (temps ${version})"
+    [ -n "${version}" ] && git tag "${version}"
 }
 
-case "$1" in
-    go)   generate_package "$2" ;;
+target="${1:-go}"
+case "$target" in
+    go)
+        what="${2:-all}"
+        ver="$3"
+        case "$what" in
+            temps) build_one temps "$ver" ;;
+            rog)   build_one rog "$ver" ;;
+            all)   build_one temps "$ver"; build_one rog "" ;;
+            *)     usage ;;
+        esac
+        ;;
     pack) pack "$2" ;;
     *)    usage ;;
 esac
