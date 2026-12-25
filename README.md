@@ -63,7 +63,3 @@ fanCtlLevel=72,86,90,95
 1. **提交 issue**：详细描述或截图出现的问题提交到 [Issues](https://github.com/cht114119/Koolshare-386-plugin/issues)。
 2. **Fork 本项目**：欢迎自行修复并分享代码。
 
-## 相关项目
-
-- [vxiaov/vClash](https://github.com/vxiaov/vClash)：Clash 插件，本项目 README 结构与离线包组织方式参考了该项目。
-- [koolshare/rogsoft](https://github.com/koolshare/rogsoft)：Koolshare 软件中心插件仓库。
